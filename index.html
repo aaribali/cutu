@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Memory Game</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    min-height: 100vh;
+    background: #0f0f1a;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Segoe UI', sans-serif;
+    padding: 2rem 1rem;
+  }
+
+  h1 {
+    color: #fff;
+    font-size: 2rem;
+    font-weight: 600;
+    margin-bottom: 0.3rem;
+    letter-spacing: 1px;
+  }
+
+  .subtitle {
+    color: #a78bfa;
+    font-size: 0.95rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .stats {
+    display: flex;
+    gap: 1.5rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .stat {
+    background: #1e1e30;
+    border: 1px solid #3a3a5c;
+    border-radius: 12px;
+    padding: 8px 20px;
+    color: #ccc;
+    font-size: 0.9rem;
+  }
+
+  .stat span {
+    color: #a78bfa;
+    font-weight: 600;
+  }
+
+  .board {
+    display: grid;
+    grid-template-columns: repeat(4, 130px);
+    gap: 12px;
+    margin-bottom: 1.5rem;
+  }
+
+  .card {
+    width: 130px;
+    height: 170px;
+    perspective: 700px;
+    cursor: pointer;
+  }
+
+  .card-inner {
+    width: 100%;
+    height: 100%;
+    position: relative;
+    transform-style: preserve-3d;
+    transition: transform 0.5s ease;
+    border-radius: 14px;
+  }
+
+  .card.flipped .card-inner,
+  .card.matched .card-inner {
+    transform: rotateY(180deg);
+  }
+
+  .card-front, .card-back {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    backface-visibility: hidden;
+    border-radius: 14px;
+    overflow: hidden;
+    border: 2px solid #3a3a5c;
+  }
+
+  .card-back {
+    background: #1e1e30;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2.5rem;
+  }
+
+  .card-back::before {
+    content: '';
+  }
+
+  .card-front {
+    transform: rotateY(180deg);
+    background: #2a2a40;
+  }
+
+  .card-front img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .card.matched .card-inner {
+    opacity: 1;
+  }
+
+  .card.matched .card-front,
+  .card.matched .card-back {
+    border-color: #a78bfa;
+  }
+
+  button.restart {
+    background: #a78bfa;
+    color: #fff;
+    border: none;
+    padding: 10px 28px;
+    border-radius: 10px;
+    font-size: 1rem;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+
+  button.restart:hover {
+    background: #8b5cf6;
+  }
+
+  .win-screen {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .win-screen h2 {
+    color: #fff;
+    font-size: 1.8rem;
+  }
+
+  .win-screen p {
+    color: #a78bfa;
+    font-size: 1rem;
+  }
+</style>
+</head>
+<body>
+
+<h1>Find Mehsoon</h1>
+<p class="subtitle">Find all matching pairs</p>
+
+<div class="stats">
+  <div class="stat">Moves: <span id="moves">0</span></div>
+  <div class="stat">Pairs: <span id="pairs">0</span> / 6</div>
+</div>
+
+<div id="board" class="board"></div>
+
+<div class="win-screen" id="win-screen">
+  <h2>You won </h2>
+  <p id="win-text"></p>
+  <button class="restart" onclick="startGame()">Play Again</button>
+</div>
+
+<button class="restart" id="restart-btn" onclick="startGame()">Restart</button>
+
+<script>
+
+  // -------------------------------------------------------
+  // ADD YOUR PHOTOS HERE
+  // Replace these with direct image URLs or local file paths
+  // Example local file:  './photos/pic1.jpg'
+  // Example online URL:  'https://i.imgur.com/abc123.jpg'
+  // -------------------------------------------------------
+  const PHOTOS = [
+    './photos/photo1.jpg',   // card 1
+    './photos/photo2.jpg',   // card 2
+    './photos/photo3.jpg',   // card 3
+    './photos/photo4.jpg',   // card 4
+    './photos/photo5.jpg',   // card 5
+    './photos/photo6.jpg',   // card 6
+  ];
+  // -------------------------------------------------------
+
+
+  let flipped = [];
+  let matched = 0;
+  let moves = 0;
+  let locked = false;
+
+  function shuffle(arr) {
+    const a = [...arr];
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function startGame() {
+    moves = 0; matched = 0; flipped = []; locked = false;
+    document.getElementById('moves').textContent = '0';
+    document.getElementById('pairs').textContent = '0';
+    document.getElementById('win-screen').style.display = 'none';
+    document.getElementById('board').style.display = 'grid';
+    document.getElementById('restart-btn').style.display = 'inline-block';
+
+    const deck = shuffle([...PHOTOS, ...PHOTOS]);
+    const board = document.getElementById('board');
+    board.innerHTML = '';
+
+    deck.forEach((src, i) => {
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.dataset.src = src;
+      card.innerHTML = `
+        <div class="card-inner">
+          <div class="card-back"></div>
+          <div class="card-front">
+            <img src="${src}" alt="photo" />
+          </div>
+        </div>`;
+      card.addEventListener('click', () => flipCard(card));
+      board.appendChild(card);
+    });
+  }
+
+  function flipCard(card) {
+    if (locked) return;
+    if (card.classList.contains('flipped') || card.classList.contains('matched')) return;
+    if (flipped.length >= 2) return;
+
+    card.classList.add('flipped');
+    flipped.push(card);
+
+    if (flipped.length === 2) {
+      moves++;
+      document.getElementById('moves').textContent = moves;
+      locked = true;
+
+      const [a, b] = flipped;
+      if (a.dataset.src === b.dataset.src) {
+        a.classList.add('matched');
+        b.classList.add('matched');
+        matched++;
+        document.getElementById('pairs').textContent = matched;
+        flipped = [];
+        locked = false;
+        if (matched === 6) showWin();
+      } else {
+        setTimeout(() => {
+          a.classList.remove('flipped');
+          b.classList.remove('flipped');
+          flipped = [];
+          locked = false;
+        }, 1000);
+      }
+    }
+  }
+
+  function showWin() {
+    document.getElementById('board').style.display = 'none';
+    document.getElementById('restart-btn').style.display = 'none';
+    const ws = document.getElementById('win-screen');
+    ws.style.display = 'flex';
+    document.getElementById('win-text').textContent = `Completed in ${moves} moves!`;
+  }
+
+  startGame();
+</script>
+</body>
+</html>
